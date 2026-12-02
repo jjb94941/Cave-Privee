@@ -374,7 +374,11 @@ async function syncFromSheets() {
   updateNotice('☁️ Loading from Google Sheets…');
   try {
     const res = await fetch(SHEETS_API);
-    const rows = await res.json();
+    if (!res.ok) throw new Error('the script returned HTTP ' + res.status);
+    const text = await res.text();
+    let rows;
+    try { rows = JSON.parse(text); }
+    catch(_) { throw new Error('the script sent a web page instead of data, so check its Who has access setting and re-authorize it'); }
     if (!Array.isArray(rows) || rows.length === 0) {
       updateNotice('⚠️ No data found in Google Sheets');
       return;
@@ -397,7 +401,10 @@ async function syncFromSheets() {
     updateNotice('☁️ Google Sheets sync active — ' + wines.length + ' wines loaded');
     showSyncBadge('☁️ Loaded from Sheets');
   } catch(e) {
-    updateNotice('⚠️ Could not reach Google Sheets — using local cache');
+    // Show the real reason, so the cause is clear without digging into Apps Script.
+    const reason = e && e.message ? e.message : 'unknown error';
+    updateNotice('⚠️ Could not load from Google Sheets (' + reason + ') — using local cache');
+    console.error('Sheets sync failed:', e);
     showSyncBadge('⚠️ Sheets offline');
     loadLocal();
   }
